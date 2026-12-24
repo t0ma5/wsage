@@ -41,7 +41,7 @@ A web page is only as trustworthy as the code it is served, and the server could
 
 ## Develop
 
-Requirements: [Node.js](https://nodejs.org) 20+.
+Requirements: [Node.js](https://nodejs.org) 22.19+.
 
 ```text
 npm install
@@ -63,6 +63,7 @@ The interop tests run the official `age` CLI (with `age-plugin-batchpass` and `a
 | `src/worker.ts` | Web Worker that runs every job, streaming into a Blob or a chosen folder. |
 | `src/main.ts` | The page. |
 | `public/_headers` | Security headers for Cloudflare Pages. |
+| `public/404.html` | Not-found page. Without it, Cloudflare Pages answers every unknown address with the app. |
 | `tests/` | Tests (vitest). |
 
 ## Credits

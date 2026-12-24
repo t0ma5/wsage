@@ -154,9 +154,7 @@ body.dragging::after {
 .file-side { display: flex; align-items: center; gap: 8px; }
 .file-side progress { width: 120px; accent-color: var(--accent); }
 .file-out { grid-column: 1 / -1; font-size: 13px; color: var(--ok); overflow-wrap: anywhere; }
-.msg { font-size: 13px; }
-.msg.err { color: var(--err); }
-.msg.ok { color: var(--ok); }
+.file-out.err { color: var(--err); }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 
 /* Setup */

@@ -43,6 +43,8 @@ interface Entry {
   done: number;
   message: string;
   url?: string;
+  /** The result was downloaded at least once: leaving the page loses nothing. */
+  saved?: boolean;
   outName?: string;
   /** Armored text saved as UTF-16 (BOM FF FE / FE FF). */
   utf16?: boolean;
@@ -57,6 +59,7 @@ let methodChosen = false; // the user picked a method by hand; stop auto-switchi
 let busy = false;
 let cancelRequested = false;
 let generatedPass = false;
+let textResultReady = false; // the Text tab has a result to show
 let textResult: { text?: string; blob?: Blob; name: string } = { name: "message.txt" };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -272,6 +275,7 @@ async function addFilesNow(files: File[]) {
   let unreadable = 0;
   let duplicates = 0;
   let added = 0;
+  const modeBefore = filesMode();
   for (const file of files) {
     if (known.has(key(file))) {
       duplicates++;
@@ -293,14 +297,19 @@ async function addFilesNow(files: File[]) {
     entries.push({ id: nextId++, file, kind, info, status: "ready", done: 0, message: "", utf16 });
     added++;
   }
-  autoMethod();
-  setTab("files");
+  // A method picked for encrypting says nothing about age files added later: choose from their headers again.
+  if (filesMode() !== modeBefore) methodChosen = false;
+  setTab("files"); // also picks the method
   if (unreadable) setHint(`${unreadable} file${unreadable === 1 ? "" : "s"} couldn't be read and ${unreadable === 1 ? "was" : "were"} left out.`, "err");
-  else if (duplicates && !added) setHint("Already in the list.", "");
+  else if (duplicates) setHint(added ? `${duplicates} file${duplicates === 1 ? " was" : "s were"} already in the list.` : "Already in the list.", "");
 }
 
 function mode(): "encrypt" | "decrypt" {
   if (tab === "text") return els.textInput.value.trimStart().startsWith(ARMOR_BEGIN) ? "decrypt" : "encrypt";
+  return filesMode();
+}
+
+function filesMode(): "encrypt" | "decrypt" {
   // Finished files don't decide the mode, unless nothing else is left.
   const pending = entries.filter((e) => e.status !== "done");
   return (pending.length ? pending : entries).some((e) => e.kind !== "plain") ? "decrypt" : "encrypt";
@@ -368,6 +377,7 @@ function renderControls() {
   els.keysDec.hidden = !(method === "keys" && !enc);
   els.armorOpt.hidden = !(enc && tab === "files");
   els.folderOpt.hidden = !(canStreamToFolder && tab === "files");
+  els.textOut.hidden = !(tab === "text" && textResultReady);
   els.fileActions.hidden = entries.length === 0 || busy;
   els.downloadAll.hidden = entries.filter((e) => e.url).length < 2;
   renderNotes();
@@ -419,12 +429,10 @@ function renderList() {
       a.download = e.outName ?? "";
       a.textContent = "Download";
       a.title = e.outName ?? "";
+      a.onclick = () => {
+        e.saved = true;
+      };
       side.append(a);
-    } else if (e.status === "error") {
-      const s = document.createElement("span");
-      s.className = "msg err";
-      s.textContent = e.message;
-      side.append(s);
     }
     if (!busy && e.status !== "working") {
       const x = document.createElement("button");
@@ -437,6 +445,13 @@ function renderList() {
       side.append(x);
     }
     li.append(main, side);
+    if (e.status === "error") {
+      // On its own row: next to the name, a long message would squeeze the name to nothing.
+      const out = document.createElement("div");
+      out.className = "file-out err";
+      out.textContent = e.message;
+      li.append(out);
+    }
     if (e.status === "done" && e.outName) {
       const out = document.createElement("div");
       out.className = "file-out";
@@ -599,6 +614,7 @@ async function startNow() {
   const m = method;
   const keys = currentKeys(op, m);
   const armor = els.armor.checked;
+  const items = tab === "files" ? workItems() : [];
   if (op === "encrypt" && m === "keys") saveSettings();
   if (tab === "text") return runText(op, m, keys);
 
@@ -617,7 +633,11 @@ async function startNow() {
 
   setBusy(true);
   cancelRequested = false;
-  const items = workItems();
+  // Forget errors from an earlier run, so files this run doesn't reach aren't shown as failed.
+  for (const e of items) {
+    e.status = "ready";
+    e.message = "";
+  }
   let ok = 0;
   let failed = 0;
   let stoppedEarly = false;
@@ -661,7 +681,7 @@ async function startNow() {
         break;
       }
       e.status = "error";
-      e.message = friendlyError(res.message, m);
+      e.message = friendlyError(res.message, m, op);
       failed++;
       // A wrong passphrase will be wrong for the next passphrase file too; don't make the user wait for each scrypt run.
       if (op === "decrypt" && m === "passphrase" && e.info?.passphrase && /Wrong passphrase/.test(e.message)) {
@@ -688,7 +708,7 @@ async function startNow() {
 async function runText(op: "encrypt" | "decrypt", m: Method, keys: Keys) {
   setBusy(true);
   cancelRequested = false;
-  els.textOut.hidden = true;
+  textResultReady = false;
   renderControls();
   setHint(op === "encrypt" ? "Encrypting..." : "Decrypting...");
   const res = await runJob({ type: "text", op, keys, text: els.textInput.value });
@@ -702,11 +722,12 @@ async function runText(op: "encrypt" | "decrypt", m: Method, keys: Keys) {
     els.textResultField.hidden = res.text === undefined;
     els.textCopy.hidden = res.text === undefined;
     els.textOutLabel.textContent = op === "encrypt" ? "Encrypted message (safe to paste anywhere)" : "Decrypted message";
-    els.textOut.hidden = false;
+    textResultReady = true;
+    renderControls();
     if (res.blob) setHint("Decrypted, but it's a file, not text. Download it below.", "ok");
     else setHint(op === "encrypt" ? "Encrypted. Copy it below." : "Decrypted.", "ok");
   } else if (res.type === "error") {
-    setHint(friendlyError(res.message, m), "err");
+    setHint(friendlyError(res.message, m, op), "err");
   }
   if (focusAfterRun && !els.textOut.hidden) {
     focusAfterRun = false;
@@ -755,7 +776,9 @@ function renderKeygen() {
 
 async function generateKey() {
   const identity = kgPq ? await generateHybridIdentity() : await generateX25519Identity();
-  kgPair = { identity, recipient: await identityToRecipient(identity) };
+  const recipient = await identityToRecipient(identity);
+  if (!kg.dialog.open) return; // closed meanwhile: don't leave a secret key behind
+  kgPair = { identity, recipient };
   kg.pub.value = kgPair.recipient;
   kg.sec.value = kgPair.identity;
   kg.sec.type = "password";
@@ -835,7 +858,11 @@ els.clear.onclick = () => {
   render();
 };
 els.downloadAll.onclick = () => {
-  entries.filter((e) => e.url).forEach((e, i) => setTimeout(() => download(e.url!, e.outName!), i * 400));
+  entries.filter((e) => e.url).forEach((e, i) => setTimeout(() => {
+    if (!e.url || !entries.includes(e)) return; // removed meanwhile
+    download(e.url, e.outName!);
+    e.saved = true;
+  }, i * 400));
 };
 
 function chooseMethod(m: Method) {
@@ -865,7 +892,7 @@ els.pass1.oninput = () => {
 els.pass2.oninput = onEdit;
 let lastTextMode = mode();
 els.textInput.oninput = () => {
-  els.textOut.hidden = true;
+  textResultReady = false;
   // Pasting an armored message switches to decrypt; pick the method from its header.
   if (mode() !== lastTextMode) methodChosen = false;
   lastTextMode = mode();
@@ -914,12 +941,17 @@ els.identitiesShow.onclick = () => {
 };
 
 async function copy(text: string, button: HTMLButtonElement) {
+  // Remember the real label: a second click while it says "Copied" must not make that permanent.
+  const label = (button.dataset.label ??= button.textContent ?? "");
+  const flash = (t: string) => {
+    button.textContent = t;
+    setTimeout(() => (button.textContent = label), 1500);
+  };
   try {
     await navigator.clipboard.writeText(text);
-    const old = button.textContent;
-    button.textContent = "Copied";
-    setTimeout(() => (button.textContent = old), 1500);
+    flash("Copied");
   } catch {
+    flash("Couldn't copy"); // the hint is hidden behind the key dialog
     setHint("Couldn't copy; select the text and copy it by hand.", "err");
   }
 }
@@ -1029,11 +1061,14 @@ kg.useDec.onclick = () => {
 };
 $("kg-close").onclick = closeKeygen;
 kg.dialog.addEventListener("cancel", closeKeygen); // Esc
-kg.dialog.addEventListener("close", closeKeygen);
+kg.dialog.addEventListener("close", () => {
+  // This event arrives late: if the dialog was opened again meanwhile, it must not wipe the new key.
+  if (!kg.dialog.open) closeKeygen();
+});
 
 // Leaving with results not yet downloaded loses them.
 window.addEventListener("beforeunload", (ev) => {
-  if (busy || entries.some((e) => e.url)) ev.preventDefault();
+  if (busy || entries.some((e) => e.url && !e.saved)) ev.preventDefault();
 });
 
 render();

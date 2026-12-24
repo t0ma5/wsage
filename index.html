@@ -6,6 +6,11 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Encrypt and decrypt files with age, right in your browser. Nothing is uploaded." />
     <title>wsage: age encryption in your browser</title>
+    <link rel="canonical" href="https://wsage.pages.dev/" />
+    <meta property="og:title" content="wsage: age encryption in your browser" />
+    <meta property="og:description" content="Encrypt and decrypt files with age, right in your browser. Nothing is uploaded." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://wsage.pages.dev/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
@@ -78,7 +83,7 @@
           <div id="keys-enc" hidden>
             <label class="field">
               <span class="label">Public keys <small>one per line, # for comments</small></span>
-              <textarea id="recipients" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="age1..."></textarea>
+              <textarea id="recipients" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="age1..."></textarea>
             </label>
             <div class="field-foot">
               <span id="recipients-note" class="note"></span>
@@ -137,7 +142,8 @@
     </main>
 
     <footer class="foot">
-      wsage v0.1.0 · unofficial, not affiliated with age ·
+      wsage v0.1.1 · unofficial, not affiliated with age ·
+      <a href="https://github.com/t0ma5/wsage" target="_blank" rel="noopener noreferrer">source code</a> ·
       <a href="https://github.com/FiloSottile/age" target="_blank" rel="noopener noreferrer">age</a> ·
       <a href="https://github.com/FiloSottile/typage" target="_blank" rel="noopener noreferrer">typage</a>
     </footer>
@@ -154,11 +160,11 @@
         <div id="kg-result" hidden>
           <label class="field">
             <span class="label">Public key</span>
-            <div class="copy-row"><input id="kg-public" readonly spellcheck="false" autocomplete="off" /><button id="kg-copy" type="button" class="ghost small">Copy</button></div>
+            <span class="copy-row"><input id="kg-public" readonly spellcheck="false" autocomplete="off" /><button id="kg-copy" type="button" class="ghost small">Copy</button></span>
           </label>
           <label class="field">
             <span class="label">Secret key</span>
-            <div class="copy-row"><input id="kg-secret" type="password" readonly spellcheck="false" autocomplete="off" /><button id="kg-reveal" type="button" class="ghost small" aria-pressed="false">Show</button></div>
+            <span class="copy-row"><input id="kg-secret" type="password" readonly spellcheck="false" autocomplete="off" /><button id="kg-reveal" type="button" class="ghost small" aria-pressed="false">Show</button></span>
           </label>
           <div class="dlg-actions wrapline">
             <button id="kg-download" type="button" class="primary">Download age-key.txt</button>

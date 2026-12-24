@@ -186,7 +186,39 @@ describe("generatePassphrase", () => {
   });
 });
 
+describe("header edge cases", () => {
+  const header = (...types: string[]) =>
+    inspectHeader(enc(`age-encryption.org/v1\n${types.map((t) => `-> ${t} a\nxx\n`).join("")}--- mac\n`))!;
+
+  it("knows both generations of hardware-key stanzas", () => {
+    for (const t of ["p256tag", "p256tagv2", "mlkem768p256tag", "mlkem768p256tagv2"]) {
+      expect(header(t).tag).toBe(1);
+      expect(header(t).other).toEqual([]);
+      expect(needsUnsupportedKey(header(t))).toBe(true);
+    }
+  });
+
+  it("ignores rage's grease stanzas", () => {
+    expect(describeHeader(header("X25519", "Kx-grease"))).toBe("1 key");
+  });
+
+  it("reads armored headers with many post-quantum recipients", async () => {
+    const e = new Encrypter();
+    for (let i = 0; i < 20; i++) e.addRecipient(await identityToRecipient(await generateHybridIdentity()));
+    expect(inspectHeader(armoredHead(armor.encode(await e.encrypt("hi"))))!.pq).toBe(20);
+  });
+});
+
 describe("friendlyError", () => {
+  it("doesn't blame the age file for other failures", () => {
+    const gone = "The requested file could not be read, typically due to permission problems that have occurred after a reference to a file was acquired.";
+    expect(friendlyError(gone, "keys", "encrypt")).toMatch(/couldn't be read/);
+    expect(friendlyError(gone, "keys")).toMatch(/couldn't be read/);
+    expect(friendlyError("Name is not allowed.", "keys")).toMatch(/this name/);
+    expect(friendlyError("The stream was closed", "keys", "encrypt")).toBe("The stream was closed");
+    expect(friendlyError("no recipient stanzas", "keys")).toMatch(/valid age file/);
+  });
+
   it("maps typage errors", () => {
     expect(friendlyError(new Error("no identity matched any of the file's recipients"), "passphrase")).toBe("Wrong passphrase.");
     expect(friendlyError(new Error("no identity matched any of the file's recipients"), "keys")).toMatch(/secret keys/);

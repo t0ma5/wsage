@@ -58,15 +58,16 @@ export function inspectHeader(head: Uint8Array): HeaderInfo | null {
     if (type === "scrypt") info.passphrase = true;
     else if (type === "X25519") info.x25519++;
     else if (type === "mlkem768x25519") info.pq++;
-    else if (type === "p256tag" || type === "mlkem768p256tag") info.tag++;
+    else if (/^(mlkem768)?p256tag(v2)?$/.test(type)) info.tag++; // v2 since age v1.4
     else if (type.startsWith("ssh-")) info.ssh++;
+    else if (type.endsWith("-grease")) continue; // random filler stanzas that rage adds; not a recipient
     else if (!info.other.includes(type)) info.other.push(type);
   }
   return info;
 }
 
-/** Decode the start of an armored file, enough to read its header. */
-export function armoredHead(text: string, maxLines = 400): Uint8Array {
+/** Decode the start of an armored file, enough to read its header (post-quantum recipients take ~1.6 KB each). */
+export function armoredHead(text: string, maxLines = 5000): Uint8Array {
   const lines = text.replace(/^\s+/, "").split(/\r?\n/);
   if (lines[0] !== ARMOR_BEGIN) return new Uint8Array();
   let b64 = "";
@@ -239,9 +240,14 @@ export function formatSize(n: number): string {
   return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[u]}`;
 }
 
-/** Turn typage's errors into something a person can act on. */
-export function friendlyError(err: unknown, method: "passphrase" | "keys"): string {
+/** Turn typage's and the browser's errors into something a person can act on. */
+export function friendlyError(err: unknown, method: "passphrase" | "keys", op: "encrypt" | "decrypt" = "decrypt"): string {
   const msg = err instanceof Error ? err.message : String(err);
+  if (/file could not be read|I\/O read operation failed/i.test(msg))
+    return "The file couldn't be read. It may have been changed, moved or deleted since you added it; add it again.";
+  if (/name is not allowed/i.test(msg))
+    return "The browser doesn't allow saving a file with this name to a folder. Untick \"Save straight to a folder\" and download it instead.";
+  if (op === "encrypt") return msg; // the rest is about reading age files
   if (/no identity matched/i.test(msg))
     return method === "passphrase" ? "Wrong passphrase." : "None of your secret keys can open this file.";
   if (/invalid header HMAC/i.test(msg)) return "Wrong key, or the file header was damaged or changed.";
@@ -249,7 +255,7 @@ export function friendlyError(err: unknown, method: "passphrase" | "keys"): stri
   if (/not the only one/i.test(msg)) return "This file mixes a passphrase with keys, which age doesn't allow.";
   if (/^armor:/.test(msg))
     return "The armored text is damaged or incomplete. Paste only the part from -----BEGIN to -----END.";
-  if (/invalid (header|stanza|version)|non-ASCII byte in header|invalid \w+ stanza/i.test(msg))
+  if (/invalid (header|stanza|version)|non-ASCII byte in header|invalid \w+ stanza|recipient stanzas|header is larger/i.test(msg))
     return "This isn't a valid age file (its header is damaged).";
   if (/decrypt|chunk|stream|truncat|ciphertext|tag|unexpected end|empty/i.test(msg))
     return "The file is damaged or incomplete; nothing was saved.";
