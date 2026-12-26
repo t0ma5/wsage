@@ -6,6 +6,7 @@ import {
   methodMismatch,
   needsUnsupportedKey,
   describeHeader,
+  formatSize,
   friendlyError,
   generatePassphrase,
   inspectHeader,
@@ -183,6 +184,14 @@ describe("generatePassphrase", () => {
     expect(a).toMatch(/^[a-z2-9]{5}(-[a-z2-9]{5}){5}$/);
     expect(a).not.toMatch(/[ilo01]/);
     expect(generatePassphrase()).not.toBe(a);
+  });
+});
+
+describe("formatSize", () => {
+  it("counts in steps of 1000, one digit from MB on", () => {
+    expect([0, 999, 1000, 4600, 999_499, 999_500, 393_000_000, 999_960_000, 14_100_000_000].map(formatSize)).toEqual([
+      "0 B", "999 B", "1 kB", "5 kB", "999 kB", "1.0 MB", "393.0 MB", "1.0 GB", "14.1 GB",
+    ]);
   });
 });
 

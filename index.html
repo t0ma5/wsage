@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#111111" />
     <meta name="description" content="Encrypt and decrypt files with age, right in your browser. Nothing is uploaded." />
     <title>wsage: age encryption in your browser</title>
     <link rel="canonical" href="https://wsage.pages.dev/" />
@@ -12,173 +13,174 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://wsage.pages.dev/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/theme.js"></script>
   </head>
   <body>
-    <header class="top">
-      <a class="brand" href="/" aria-label="wsage home">
-        <img src="/favicon.svg" alt="" width="32" height="32" />
-        <span><strong>wsage</strong><small>age encryption in your browser</small></span>
-      </a>
-      <button id="keygen-open" class="ghost" type="button">Generate key pair</button>
-    </header>
+    <main class="page">
+      <header class="top">
+        <h1>wsage</h1>
+        <button id="keygen-open" class="caps" type="button">New key pair</button>
+        <button id="more" class="icon" type="button" aria-label="Menu" title="Menu"><svg class="dots" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button>
+      </header>
 
-    <main class="wrap">
       <p class="lede">
         Encrypt files or text with a passphrase or someone's public key, and decrypt
         <a href="https://age-encryption.org" target="_blank" rel="noopener noreferrer">age</a> files.
-        Everything happens on this device: <strong>nothing is uploaded.</strong>
+        <strong>Nothing is uploaded.</strong>
       </p>
 
-      <section class="card" aria-label="Encrypt or decrypt">
-        <div class="tabs" role="tablist" aria-label="Input">
-          <button role="tab" id="tab-files" aria-controls="panel-files" aria-selected="true">Files</button>
-          <button role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1">Text</button>
+      <section aria-label="Encrypt or decrypt">
+        <div class="tabs" id="tabs" role="tablist" aria-label="Input">
+          <button class="caps" type="button" role="tab" id="tab-files" aria-controls="panel-files" aria-selected="true">Files</button>
+          <button class="caps" type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1">Text</button>
         </div>
 
-        <div id="panel-files" role="tabpanel" aria-labelledby="tab-files">
+        <div id="panel-files" class="pad" role="tabpanel" aria-labelledby="tab-files">
           <label id="drop" class="drop" for="file-input">
             <input id="file-input" type="file" multiple />
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28"><path fill="currentColor" d="M11 16V7.8l-2.6 2.6L7 9l5-5 5 5-1.4 1.4L13 7.8V16zm-5 4q-.8 0-1.4-.6T4 18v-3h2v3h12v-3h2v3q0 .8-.6 1.4T18 20z"/></svg>
-            <span><strong>Drop files here</strong> or <u>choose files</u></span>
-            <small>age-encrypted files (binary or armored) are decrypted; anything else is encrypted.</small>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>
+            <span>Drop files here or <u>choose files</u></span>
+            <span class="note">Files encrypted with age are decrypted, all others are encrypted</span>
           </label>
-          <ul id="file-list" class="files" aria-label="Files"></ul>
-          <div id="file-actions" class="row-actions" hidden>
-            <button id="clear" class="ghost small" type="button">Clear list</button>
-            <button id="download-all" class="ghost small" type="button" hidden>Download all</button>
+          <ul id="file-list" class="list" aria-label="Files"></ul>
+          <div id="file-actions" class="actions" hidden>
+            <button id="clear" class="line-button" type="button">Clear list</button>
+            <button id="download-all" class="line-button" type="button" hidden>Download all</button>
           </div>
         </div>
 
-        <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden>
-          <label class="field">
-            <span class="label">Message</span>
-            <textarea id="text-input" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"
-              placeholder="Type a message to encrypt, or paste an armored age message (-----BEGIN AGE ENCRYPTED FILE-----) to decrypt it."></textarea>
+        <div id="panel-text" class="pad" role="tabpanel" aria-labelledby="tab-text" hidden>
+          <label class="form">
+            <span>Message to encrypt, or encrypted text to decrypt</span>
+            <textarea id="text-input" class="field" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
           </label>
         </div>
 
-        <div id="setup" class="setup">
-          <div class="setup-head">
-            <h2 id="mode-title">Encrypt with</h2>
-            <div class="seg" role="radiogroup" aria-labelledby="mode-title">
-              <button role="radio" id="m-pass" aria-checked="true">Passphrase</button>
-              <button role="radio" id="m-keys" aria-checked="false">Keys</button>
-            </div>
+        <div id="setup">
+          <h2 class="group" id="mode-title">Encrypt with</h2>
+          <div class="tabs" role="radiogroup" aria-labelledby="mode-title">
+            <button class="caps" type="button" role="radio" id="m-pass" aria-checked="true">Passphrase</button>
+            <button class="caps" type="button" role="radio" id="m-keys" aria-checked="false">Public keys</button>
           </div>
 
-          <div id="pass-box">
-            <div class="pass-row">
-              <input id="pass1" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Passphrase" aria-label="Passphrase" />
-              <button id="pass-show" class="icon" type="button" aria-label="Show passphrase" aria-pressed="false" title="Show passphrase">
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 16q1.9 0 3.2-1.3T16.5 11.5t-1.3-3.2T12 7t-3.2 1.3-1.3 3.2 1.3 3.2T12 16m0-1.8q-1.1 0-1.9-.8t-.8-1.9.8-1.9T12 8.8t1.9.8.8 1.9-.8 1.9-1.9.8m0 4.8q-3.7 0-6.6-2.1T1 11.5q1.5-3.3 4.4-5.4T12 4t6.6 2.1T23 11.5q-1.5 3.3-4.4 5.4T12 19"/></svg>
-              </button>
-            </div>
-            <input id="pass2" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Repeat passphrase" aria-label="Repeat passphrase" />
-            <div id="pass-tools" class="pass-tools">
-              <button id="pass-gen" class="link" type="button">Generate a strong passphrase</button>
-              <button id="pass-copy" class="link" type="button" hidden>Copy</button>
-            </div>
-          </div>
-
-          <div id="keys-enc" hidden>
-            <label class="field">
-              <span class="label">Public keys <small>one per line, # for comments</small></span>
-              <textarea id="recipients" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="age1..."></textarea>
+          <div id="pass-box" class="pad">
+            <label class="form">
+              <span>Passphrase</span>
+              <span class="with-icon">
+                <input id="pass1" class="field mono" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" autocorrect="off" />
+                <button id="pass-show" class="icon" type="button" aria-label="Show passphrase" aria-pressed="false" title="Show passphrase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
+              </span>
             </label>
-            <div class="field-foot">
+            <div id="pass-tools" class="foot">
+              <span>
+                <button id="pass-gen" class="caps" type="button">Generate passphrase</button>
+                <button id="pass-copy" class="caps" type="button" hidden>Copy</button>
+              </span>
+            </div>
+            <label id="pass2-box" class="form">
+              <span>Repeat passphrase</span>
+              <input id="pass2" class="field mono" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" autocorrect="off" aria-describedby="pass2-note" />
+            </label>
+            <p id="pass2-note" class="note err" role="alert"></p>
+          </div>
+
+          <div id="keys-enc" class="pad" hidden>
+            <label class="form">
+              <span>Public keys, one per line</span>
+              <textarea id="recipients" class="field mono" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="age1..." aria-describedby="recipients-note"></textarea>
+            </label>
+            <div class="foot">
               <span id="recipients-note" class="note"></span>
-              <button id="recipients-load" class="link" type="button">Load recipients file</button>
+              <span><button id="recipients-load" class="caps" type="button">Load file</button></span>
             </div>
           </div>
 
-          <div id="keys-dec" hidden>
-            <label class="field">
-              <span class="label">Secret keys <small>paste, or load an age-keygen file. Never saved.</small></span>
-              <textarea id="identities" class="masked" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="AGE-SECRET-KEY-1..."></textarea>
+          <div id="keys-dec" class="pad" hidden>
+            <label class="form">
+              <span>Secret keys, one per line. Never saved.</span>
+              <textarea id="identities" class="field mono masked" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="AGE-SECRET-KEY-1..." aria-describedby="identities-note"></textarea>
             </label>
-            <div class="field-foot">
+            <div class="foot">
               <span id="identities-note" class="note"></span>
-              <span class="links">
-                <button id="identities-show" class="link" type="button" aria-pressed="false">Show keys</button>
-                <button id="identities-load" class="link" type="button">Load key file</button>
+              <span>
+                <button id="identities-show" class="caps" type="button" aria-pressed="false">Show keys</button>
+                <button id="identities-load" class="caps" type="button">Load key file</button>
               </span>
             </div>
           </div>
 
-          <div class="options">
-            <label id="armor-opt" class="check"><input id="armor" type="checkbox" /> ASCII armor (text output for e-mail or chat)</label>
-            <label id="folder-opt" class="check" hidden><input id="to-folder" type="checkbox" /> Save straight to a folder (best for large files)</label>
+          <div id="options">
+            <h2 class="group">Options</h2>
+            <label id="armor-opt" class="row"><span>Save as text<span class="note">For e-mail or chat, up to 64 MB (ASCII armor)</span></span><input id="armor" type="checkbox" role="switch" /></label>
+            <label id="folder-opt" class="row" hidden><span>Save to a folder<span class="note">Best for large files. Never replaces a file.</span></span><input id="to-folder" type="checkbox" role="switch" /></label>
           </div>
         </div>
 
         <div class="action">
           <p id="hint" class="hint" role="status" tabindex="-1"></p>
-          <button id="go" class="primary" type="button" disabled>Encrypt</button>
-          <button id="cancel" class="ghost" type="button" hidden>Cancel</button>
+          <button id="go" class="line-button strong" type="button" disabled>Encrypt</button>
+          <button id="cancel" class="line-button" type="button" hidden>Cancel</button>
         </div>
 
-        <div id="text-out" class="text-out" hidden>
-          <p class="label" id="text-out-label">Result</p>
-          <div id="text-result-field" class="field">
-            <textarea id="text-result" rows="6" readonly spellcheck="false" autocomplete="off" aria-labelledby="text-out-label"></textarea>
-          </div>
-          <div class="row-actions">
-            <button id="text-copy" class="ghost small" type="button">Copy</button>
-            <button id="text-download" class="ghost small" type="button">Download</button>
+        <div id="text-out" class="pad" hidden>
+          <label class="form" id="text-result-field">
+            <span id="text-out-label">Result</span>
+            <textarea id="text-result" class="field" rows="6" readonly spellcheck="false" autocomplete="off"></textarea>
+          </label>
+          <div class="actions">
+            <button id="text-copy" class="line-button" type="button">Copy</button>
+            <button id="text-download" class="line-button" type="button">Download</button>
           </div>
         </div>
       </section>
 
-      <section class="about">
-        <h2>How it works</h2>
-        <ul>
-          <li><strong>Private by design.</strong> wsage is a static page. Files and keys are read and encrypted in this browser tab and never sent anywhere. The page's security policy blocks it from sending data in the background (no requests, uploads or trackers).</li>
-          <li><strong>Real age files.</strong> Output opens with the <code>age</code> command-line tool, <a href="https://github.com/t0ma5/sage" target="_blank" rel="noopener noreferrer">sage</a>, <a href="https://github.com/t0ma5/page" target="_blank" rel="noopener noreferrer">page</a> and any other age implementation, and the other way round. Encryption is done by <a href="https://github.com/FiloSottile/typage" target="_blank" rel="noopener noreferrer">typage</a>, the TypeScript age library by age's author.</li>
-          <li><strong>Keys.</strong> Classic (<code>age1...</code>) and post-quantum (<code>age1pq1...</code>) keys. SSH keys and plugins (e.g. YubiKey) aren't supported in the browser.</li>
-          <li><strong>Large files.</strong> Files are processed as a stream. In Chrome and Edge, tick <em>Save straight to a folder</em> to write output directly to disk; other browsers keep the output in memory until you download it.</li>
-          <li><strong>Trust.</strong> A web page is only as trustworthy as the code it is served. If that matters for your files, use the desktop apps <a href="https://github.com/t0ma5/sage" target="_blank" rel="noopener noreferrer">sage</a> or <a href="https://github.com/t0ma5/page" target="_blank" rel="noopener noreferrer">page</a>, or the <code>age</code> CLI.</li>
+      <section id="about">
+        <h2 class="group">How it works</h2>
+        <ul class="facts">
+          <li><strong>Private</strong><span class="note">Files, passphrases and keys stay in this browser tab. The page is not allowed to send anything in the background.</span></li>
+          <li><strong>Real age files</strong><span class="note">They open with the <code>age</code> command-line tool, <a href="https://github.com/t0ma5/sage" target="_blank" rel="noopener noreferrer">sage</a>, <a href="https://github.com/t0ma5/page" target="_blank" rel="noopener noreferrer">page</a> and every other age app, and the other way round. Encryption is done by <a href="https://github.com/FiloSottile/typage" target="_blank" rel="noopener noreferrer">typage</a>, made by the author of age.</span></li>
+          <li><strong>Keys</strong><span class="note">Classic (<code>age1...</code>) and post-quantum (<code>age1pq1...</code>) keys work. SSH keys and plugins such as YubiKey don't work in the browser.</span></li>
+          <li><strong>Large files</strong><span class="note">In Chrome and Edge, turn on "Save to a folder" to write them directly to disk. Other browsers keep the result in memory until you download it.</span></li>
+          <li><strong>Trust</strong><span class="note">You trust a web page anew each time you open it. For your most important files use the desktop apps <a href="https://github.com/t0ma5/sage" target="_blank" rel="noopener noreferrer">sage</a> or <a href="https://github.com/t0ma5/page" target="_blank" rel="noopener noreferrer">page</a>, or the <code>age</code> command-line tool.</span></li>
         </ul>
       </section>
+
+      <footer class="note end">
+        wsage v0.2.0 · not made by the author of age ·
+        <a href="https://github.com/t0ma5/wsage" target="_blank" rel="noopener noreferrer">Source code</a>
+      </footer>
     </main>
 
-    <footer class="foot">
-      wsage v0.1.1 · unofficial, not affiliated with age ·
-      <a href="https://github.com/t0ma5/wsage" target="_blank" rel="noopener noreferrer">source code</a> ·
-      <a href="https://github.com/FiloSottile/age" target="_blank" rel="noopener noreferrer">age</a> ·
-      <a href="https://github.com/FiloSottile/typage" target="_blank" rel="noopener noreferrer">typage</a>
-    </footer>
-
-    <dialog id="keygen" aria-labelledby="keygen-title">
-      <div class="dlg">
-        <h2 id="keygen-title">New key pair</h2>
-        <p class="muted">Share the <strong>public key</strong> so people can encrypt files to you. Keep the <strong>secret key</strong> safe and backed up: without it, those files can't be decrypted.</p>
-        <div class="seg" role="radiogroup" aria-label="Key type">
-          <button type="button" role="radio" id="kg-classic" aria-checked="true">Classic</button>
-          <button type="button" role="radio" id="kg-pq" aria-checked="false">Post-quantum</button>
-        </div>
-        <p id="kg-type-note" class="muted small"></p>
-        <div id="kg-result" hidden>
-          <label class="field">
-            <span class="label">Public key</span>
-            <span class="copy-row"><input id="kg-public" readonly spellcheck="false" autocomplete="off" /><button id="kg-copy" type="button" class="ghost small">Copy</button></span>
-          </label>
-          <label class="field">
-            <span class="label">Secret key</span>
-            <span class="copy-row"><input id="kg-secret" type="password" readonly spellcheck="false" autocomplete="off" /><button id="kg-reveal" type="button" class="ghost small" aria-pressed="false">Show</button></span>
-          </label>
-          <div class="dlg-actions wrapline">
-            <button id="kg-download" type="button" class="primary">Download age-key.txt</button>
-            <button id="kg-use-enc" type="button" class="ghost">Add public key to "Encrypt"</button>
-            <button id="kg-use-dec" type="button" class="ghost">Use secret key to decrypt</button>
-          </div>
-        </div>
-        <div class="dlg-actions">
-          <button id="kg-generate" type="button" class="primary">Generate</button>
-          <button id="kg-close" type="button" class="ghost">Close</button>
-        </div>
+    <dialog id="keygen" class="box" aria-labelledby="keygen-title">
+      <h2 id="keygen-title">New key pair</h2>
+      <p>Give the public key to people who want to encrypt files for you. Keep the secret key: without it, nobody can decrypt them.</p>
+      <div class="tabs" role="radiogroup" aria-label="Key type">
+        <button class="caps" type="button" role="radio" id="kg-classic" aria-checked="true">Classic</button>
+        <button class="caps" type="button" role="radio" id="kg-pq" aria-checked="false">Post-quantum</button>
+      </div>
+      <span id="kg-type-note" class="note"></span>
+      <div id="kg-result" hidden>
+        <label class="form">
+          <span>Public key</span>
+          <input id="kg-public" class="field mono" readonly spellcheck="false" autocomplete="off" />
+        </label>
+        <div class="foot"><span><button id="kg-use-enc" type="button" class="caps">Encrypt with it</button><button id="kg-copy" type="button" class="caps">Copy</button></span></div>
+        <label class="form">
+          <span>Secret key</span>
+          <input id="kg-secret" class="field mono" type="password" readonly spellcheck="false" autocomplete="off" />
+        </label>
+        <div class="foot"><span><button id="kg-use-dec" type="button" class="caps">Decrypt with it</button><button id="kg-reveal" type="button" class="caps" aria-pressed="false">Show</button></span></div>
+        <p id="kg-warning" class="warning">The secret key is not saved anywhere. Download it before you close this.</p>
+        <div class="actions"><button id="kg-download" type="button" class="line-button strong">Download secret key</button></div>
+      </div>
+      <div class="actions">
+        <button id="kg-close" type="button" class="line-button">Close</button>
+        <button id="kg-generate" type="button" class="line-button strong">Generate</button>
       </div>
     </dialog>
 
+    <template id="close-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></template>
     <input id="aux-input" type="file" hidden />
     <script type="module" src="/src/main.ts"></script>
   </body>

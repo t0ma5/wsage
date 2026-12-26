@@ -17,22 +17,22 @@ wsage is unofficial and not affiliated with age's authors.
 
 ### Passphrase
 
-Encrypting asks for the passphrase twice. **Generate a strong passphrase** makes a random one (30 characters, about 148 bits) and offers to copy it. Passphrase encryption uses age's standard scrypt setting, so it takes a second per file; the page stays responsive because all crypto runs in a Web Worker. A wrong passphrase stops a batch at the first file instead of trying every file.
+Encrypting asks for the passphrase twice. **Generate passphrase** makes a random one (30 characters, about 148 bits) and offers to copy it. Passphrase encryption uses age's standard scrypt setting, so it takes a second per file; the page stays responsive because all crypto runs in a Web Worker. A wrong passphrase stops a batch at the first file instead of trying every file.
 
 ### Keys
 
-- **Public keys** (encrypting): `age1...` and post-quantum `age1pq1...` keys, one per line, `#` for comments, or **Load recipients file**. Every line is checked as you type, with the line number of any problem: a secret key pasted by mistake, an SSH key, a plugin key, or a mistyped key. Post-quantum and classic keys can't be mixed in one file (age refuses that too: the classic key would make the file breakable by a quantum computer). The list is remembered in this browser; secret keys never are.
+- **Public keys** (encrypting): `age1...` and post-quantum `age1pq1...` keys, one per line, `#` for comments, or **Load file**. Every line is checked as you type, with the line number of any problem: a secret key pasted by mistake, an SSH key, a plugin key, or a mistyped key. Post-quantum and classic keys can't be mixed in one file (age refuses that too: the classic key would make the file breakable by a quantum computer). The list is remembered in this browser; secret keys never are.
 - **Secret keys** (decrypting): paste `AGE-SECRET-KEY-1...` / `AGE-SECRET-KEY-PQ-1...` lines or **Load key file** (an `age-keygen` file). Shown as dots until you press **Show keys**. Never saved.
-- **Generate key pair** makes a classic or post-quantum pair, lets you copy the public key, download the secret key as `age-key.txt` (same format as `age-keygen`), or use either right away.
+- **New key pair** makes a classic or post-quantum pair, lets you copy the public key, download the secret key as `age-key.txt` (same format as `age-keygen`), or use either right away.
 
 Not supported in the browser: SSH keys, age plugins (e.g. YubiKey), and passphrase-protected key files.
 
 ### Output
 
 - Encrypt adds `.age`, decrypt removes it.
-- Files are processed as a stream. In **Chrome and Edge**, tick **Save straight to a folder** to write the output directly to disk: best for large files, and existing files are never overwritten (`name (1).ext`; the browser API has no atomic "create new", so another program creating the same name at the same instant is the one exception). Other browsers keep the output in memory until you download it, so very large files (several GB) need Chrome or Edge, or the desktop apps.
+- Files are processed as a stream. In **Chrome and Edge**, turn on **Save to a folder** to write the output directly to disk: best for large files, and existing files are never overwritten (`name (1).ext`; the browser API has no atomic "create new", so another program creating the same name at the same instant is the one exception). Other browsers keep the output in memory until you download it, so very large files (several GB) need Chrome or Edge, or the desktop apps.
 - A damaged, truncated or tampered file fails with a clear message and produces no output.
-- **ASCII armor** writes text instead of binary, for e-mail or chat (files up to 64 MB). Armored files saved as UTF-16 (PowerShell 5.1's `>`) are read too.
+- **Save as text** (ASCII armor) writes text instead of binary, for e-mail or chat (files up to 64 MB). Armored files saved as UTF-16 (PowerShell 5.1's `>`) are read too.
 - Decrypting a message in the **Text** tab that turns out to be a file (not text) offers it as a download instead of showing garbled text.
 
 ## Trust
@@ -62,6 +62,8 @@ The interop tests run the official `age` CLI (with `age-plugin-batchpass` and `a
 | `src/jobs.ts` | Encrypt and decrypt on top of typage (streams, armor). |
 | `src/worker.ts` | Web Worker that runs every job, streaming into a Blob or a chosen folder. |
 | `src/main.ts` | The page. |
+| `src/look.ts` | Messages with Undo, and the menu. |
+| `public/theme.js` | Sets the light theme before the page is drawn. |
 | `public/_headers` | Security headers for Cloudflare Pages. |
 | `public/404.html` | Not-found page. Without it, Cloudflare Pages answers every unknown address with the app. |
 | `tests/` | Tests (vitest). |
@@ -69,6 +71,7 @@ The interop tests run the official `age` CLI (with `age-plugin-batchpass` and `a
 ## Credits
 
 - [age](https://age-encryption.org) by Filippo Valsorda and Ben Cartwright-Cox, and [typage](https://github.com/FiloSottile/typage), its TypeScript implementation (BSD-3-Clause).
+- [Montserrat](https://github.com/JulietaUla/Montserrat), the typeface, under the SIL Open Font License (`public/fonts/OFL.txt`).
 
 ## License
 

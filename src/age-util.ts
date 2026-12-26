@@ -7,7 +7,7 @@ export const ARMOR_BEGIN = "-----BEGIN AGE ENCRYPTED FILE-----";
 export const ARMOR_END = "-----END AGE ENCRYPTED FILE-----";
 
 /** Armor needs the whole file in memory (typage has no streaming armor). */
-export const ARMOR_LIMIT = 64 * 1024 * 1024;
+export const ARMOR_LIMIT = 64_000_000;
 
 export type Kind = "plain" | "age" | "armored";
 
@@ -228,16 +228,18 @@ export function* nameCandidates(name: string): Generator<string> {
   for (let i = 1; i < 10000; i++) yield `${base} (${i})${ext}`;
 }
 
+/** "5 kB", "393.0 MB": steps of 1000, one digit after the point from MB on. */
 export function formatSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let v = n / 1024;
+  if (n < 1000) return `${n} B`;
+  if (n < 999_500) return `${Math.round(n / 1000)} kB`;
+  const units = ["MB", "GB", "TB"];
+  let v = n / 1e6;
   let u = 0;
-  while (v >= 1024 && u < units.length - 1) {
-    v /= 1024;
+  while (v >= 999.95 && u < units.length - 1) {
+    v /= 1000;
     u++;
   }
-  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[u]}`;
+  return `${v.toFixed(1)} ${units[u]}`;
 }
 
 /** Turn typage's and the browser's errors into something a person can act on. */
@@ -246,7 +248,7 @@ export function friendlyError(err: unknown, method: "passphrase" | "keys", op: "
   if (/file could not be read|I\/O read operation failed/i.test(msg))
     return "The file couldn't be read. It may have been changed, moved or deleted since you added it; add it again.";
   if (/name is not allowed/i.test(msg))
-    return "The browser doesn't allow saving a file with this name to a folder. Untick \"Save straight to a folder\" and download it instead.";
+    return "The browser doesn't allow saving a file with this name to a folder. Turn off \"Save to a folder\" and download it instead.";
   if (op === "encrypt") return msg; // the rest is about reading age files
   if (/no identity matched/i.test(msg))
     return method === "passphrase" ? "Wrong passphrase." : "None of your secret keys can open this file.";

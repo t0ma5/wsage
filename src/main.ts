@@ -25,6 +25,7 @@ import {
   type RecipientList,
 } from "./age-util";
 import type { Keys } from "./jobs";
+import { menuButton, showMessage } from "./look";
 import type { FileJob, TextJob, WorkerIn, WorkerOut } from "./worker";
 
 /** Armored input is ~1.35x the data; UTF-16 armor doubles that. */
@@ -64,7 +65,7 @@ let textResult: { text?: string; blob?: Blob; name: string } = { name: "message.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const els = {
-  tabs: document.querySelector<HTMLElement>(".tabs")!,
+  tabs: $("tabs"),
   tabFiles: $("tab-files"),
   tabText: $("tab-text"),
   panelFiles: $("panel-files"),
@@ -83,6 +84,8 @@ const els = {
   passBox: $("pass-box"),
   pass1: $<HTMLInputElement>("pass1"),
   pass2: $<HTMLInputElement>("pass2"),
+  pass2Box: $("pass2-box"),
+  pass2Note: $("pass2-note"),
   passShow: $<HTMLButtonElement>("pass-show"),
   passGen: $<HTMLButtonElement>("pass-gen"),
   passCopy: $<HTMLButtonElement>("pass-copy"),
@@ -96,6 +99,7 @@ const els = {
   identitiesNote: $("identities-note"),
   identitiesLoad: $<HTMLButtonElement>("identities-load"),
   identitiesShow: $<HTMLButtonElement>("identities-show"),
+  options: $("options"),
   armorOpt: $("armor-opt"),
   armor: $<HTMLInputElement>("armor"),
   folderOpt: $("folder-opt"),
@@ -132,6 +136,13 @@ function identityList(): IdentityList {
 // ---------- settings (public keys and preferences only; never secrets) ----------
 
 const STORE = "wsage.v1";
+// /theme.js has set the stored theme already, before the page was drawn.
+const isLight = () => document.documentElement.dataset.theme === "light";
+function setLight(light: boolean) {
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = light ? "#fafafa" : "#111111";
+}
+setLight(isLight());
 try {
   const s = JSON.parse(localStorage.getItem(STORE) ?? "{}");
   if (typeof s.recipients === "string") els.recipients.value = publicLinesOnly(s.recipients);
@@ -141,7 +152,7 @@ try {
 }
 function saveSettings() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ recipients: publicLinesOnly(els.recipients.value), armor: els.armor.checked }));
+    localStorage.setItem(STORE, JSON.stringify({ recipients: publicLinesOnly(els.recipients.value), armor: els.armor.checked, light: isLight() }));
   } catch {
     /* private mode etc. */
   }
@@ -370,13 +381,16 @@ function renderControls() {
   setRadio(els.mKeys, method === "keys");
   els.mKeys.textContent = enc ? "Public keys" : "Secret keys";
   els.passBox.hidden = method !== "passphrase";
-  els.pass2.hidden = !enc;
+  els.pass2Box.hidden = !enc;
+  els.pass2Note.hidden = !enc;
   els.passTools.hidden = !enc;
   if (els.pass1.type === "password") els.pass1.autocomplete = enc ? "new-password" : "current-password";
   els.keysEnc.hidden = !(method === "keys" && enc);
   els.keysDec.hidden = !(method === "keys" && !enc);
   els.armorOpt.hidden = !(enc && tab === "files");
   els.folderOpt.hidden = !(canStreamToFolder && tab === "files");
+  els.options.hidden = els.armorOpt.hidden && els.folderOpt.hidden;
+  els.textInput.classList.toggle("mono", tab === "text" && !enc);
   els.textOut.hidden = !(tab === "text" && textResultReady);
   els.fileActions.hidden = entries.length === 0 || busy;
   els.downloadAll.hidden = entries.filter((e) => e.url).length < 2;
@@ -396,35 +410,40 @@ function renderList() {
   for (const e of entries) {
     const li = document.createElement("li");
     const skipped = m === "decrypt" && e.kind === "plain" && e.status === "ready";
-    li.className = `file ${skipped ? "skipped" : e.status}`;
+    li.className = "item";
     li.dataset.id = String(e.id);
 
     const main = document.createElement("div");
-    main.className = "file-main";
     const name = document.createElement("span");
-    name.className = "file-name";
+    name.className = "name";
     name.textContent = e.file.name;
     name.title = e.file.name;
     const meta = document.createElement("span");
-    meta.className = "file-meta";
+    meta.className = "note";
     const tag =
       e.kind === "plain"
-        ? skipped ? "not encrypted, will be skipped" : ""
+        ? skipped ? "not encrypted" : ""
         : `age${e.kind === "armored" ? " (armored)" : ""}${e.info ? " · " + describeHeader(e.info) : ""}`;
     meta.textContent = [formatSize(e.file.size), tag].filter(Boolean).join(" · ");
     main.append(name, meta);
 
-    const side = document.createElement("div");
-    side.className = "file-side";
-    if (e.status === "working") {
-      const bar = document.createElement("progress");
-      bar.max = Math.max(e.file.size, 1);
-      bar.value = e.done;
-      bar.setAttribute("aria-label", `Progress for ${e.file.name}`);
-      side.append(bar);
-    } else if (e.status === "done" && e.url) {
+    li.append(main);
+    if (e.status === "error" || (e.status === "done" && e.outName)) {
+      const out = document.createElement("span");
+      out.className = `note ${e.status === "error" ? "err" : ""}`;
+      out.textContent = e.url ? `Result: ${e.outName}` : e.message;
+      main.append(out);
+    }
+    const word = e.status === "error" ? "Failed" : e.status === "done" && !e.url ? "Done" : skipped ? "Skipped" : "";
+    if (word) {
+      const info = document.createElement("span");
+      info.className = `info ${e.status === "error" ? "err" : ""}`;
+      info.textContent = word;
+      li.append(info);
+    }
+    if (e.status === "done" && e.url) {
       const a = document.createElement("a");
-      a.className = "btn primary small";
+      a.className = "line-button download";
       a.href = e.url;
       a.download = e.outName ?? "";
       a.textContent = "Download";
@@ -432,31 +451,24 @@ function renderList() {
       a.onclick = () => {
         e.saved = true;
       };
-      side.append(a);
+      li.append(a);
     }
     if (!busy && e.status !== "working") {
       const x = document.createElement("button");
-      x.className = "icon small remove";
+      x.className = "icon remove";
       x.type = "button";
       x.setAttribute("aria-label", `Remove ${e.file.name}`);
       x.title = "Remove";
-      x.textContent = "×";
+      x.append($<HTMLTemplateElement>("close-icon").content.cloneNode(true));
       x.onclick = () => removeEntry(e);
-      side.append(x);
+      li.append(x);
     }
-    li.append(main, side);
-    if (e.status === "error") {
-      // On its own row: next to the name, a long message would squeeze the name to nothing.
-      const out = document.createElement("div");
-      out.className = "file-out err";
-      out.textContent = e.message;
-      li.append(out);
-    }
-    if (e.status === "done" && e.outName) {
-      const out = document.createElement("div");
-      out.className = "file-out";
-      out.textContent = e.url ? `→ ${e.outName}` : e.message;
-      li.append(out);
+    if (e.status === "working") {
+      const bar = document.createElement("progress");
+      bar.max = Math.max(e.file.size, 1);
+      bar.value = e.done;
+      bar.setAttribute("aria-label", `Progress for ${e.file.name}`);
+      li.append(bar);
     }
     els.list.append(li);
   }
@@ -465,13 +477,26 @@ function renderList() {
 
 function removeEntry(e: Entry) {
   const index = entries.indexOf(e);
-  if (e.url) URL.revokeObjectURL(e.url);
   entries = entries.filter((y) => y !== e);
   autoMethod();
   render();
+  offerUndo(`Removed ${e.file.name}`, [e], index);
   // Keep keyboard focus nearby instead of losing it with the removed row.
   const next = els.list.querySelectorAll<HTMLButtonElement>("button.remove")[Math.min(index, entries.length - 1)];
   (next ?? els.fileInput).focus();
+}
+
+/** Removed files can come back for a moment; only then are their results let go. */
+function offerUndo(text: string, removed: Entry[], index: number) {
+  const undo = () => {
+    entries.splice(Math.min(index, entries.length), 0, ...removed);
+    autoMethod();
+    render();
+    els.list.querySelector<HTMLButtonElement>(`li[data-id="${removed[0].id}"] button.remove`)?.focus();
+  };
+  showMessage(text, undo, () => {
+    for (const e of removed) if (e.url) URL.revokeObjectURL(e.url);
+  });
 }
 
 function renderNotes() {
@@ -482,12 +507,14 @@ function renderNotes() {
   else if (r.recipients.length)
     setNote(els.recipientsNote, `${r.recipients.length} key${r.recipients.length === 1 ? "" : "s"}${r.pq ? ", post-quantum" : ""}`, "ok");
   else setNote(els.recipientsNote, "", "");
+  els.recipients.setAttribute("aria-invalid", String(r.issues.length > 0 || mix !== null));
 
   const ids = identityList();
   if (ids.issues.length) setNote(els.identitiesNote, `Line ${ids.issues[0].line}: ${ids.issues[0].problem}.`, "err");
   else if (ids.identities.length)
     setNote(els.identitiesNote, `${ids.identities.length} secret key${ids.identities.length === 1 ? "" : "s"}`, "ok");
   else setNote(els.identitiesNote, "", "");
+  els.identities.setAttribute("aria-invalid", String(ids.issues.length > 0));
 }
 
 function setNote(el: HTMLElement, text: string, cls: string) {
@@ -499,18 +526,18 @@ function setNote(el: HTMLElement, text: string, cls: string) {
 function missing(): string | null {
   const m = mode();
   if (tab === "files") {
-    if (!entries.length) return "Add files to start.";
+    if (!entries.length) return "Add files to start";
     const items = workItems();
     if (!items.length) return "Add more files, or clear the list.";
     if (m === "decrypt" && items.every((e) => needsUnsupportedKey(e.info))) return UNSUPPORTED;
     if (m === "decrypt" && items.every((e) => methodMismatch(e.info, method)))
       return method === "passphrase" ? "These files are encrypted to keys: choose Secret keys." : "These files use a passphrase: choose Passphrase.";
     if (m === "encrypt" && els.armor.checked && items.some((e) => e.file.size > ARMOR_LIMIT))
-      return `ASCII armor works for files up to ${formatSize(ARMOR_LIMIT)}. Untick it for larger files.`;
+      return `"Save as text" works for files up to ${formatSize(ARMOR_LIMIT)}. Turn it off for larger files.`;
     const tooBig = items.find((e) => m === "decrypt" && e.kind === "armored" && e.file.size > armoredInputLimit(e));
     if (tooBig) return `${tooBig.file.name}: armored files over ${formatSize(armoredInputLimit(tooBig))} are too large to decrypt here.`;
   } else {
-    if (!els.textInput.value) return "Type a message, or paste an armored age message.";
+    if (!els.textInput.value) return "Type a message, or paste an encrypted one";
     if (m === "decrypt") {
       const info = textInfo();
       if (needsUnsupportedKey(info)) return UNSUPPORTED;
@@ -642,7 +669,7 @@ async function startNow() {
   let failed = 0;
   let stoppedEarly = false;
   render();
-  for (const e of items) {
+  for (const [i, e] of items.entries()) {
     if (cancelRequested) break;
     // Files that can't work with this method or in the browser are marked, not attempted.
     const skip = op === "decrypt" ? (needsUnsupportedKey(e.info) ? UNSUPPORTED : methodMismatch(e.info, m)) : null;
@@ -655,7 +682,7 @@ async function startNow() {
     e.status = "working";
     e.done = 0;
     renderList();
-    setHint(`${op === "encrypt" ? "Encrypting" : "Decrypting"} ${e.file.name}${m === "passphrase" ? " (deriving the key takes a moment)" : ""}...`);
+    setHint(`${op === "encrypt" ? "Encrypting" : "Decrypting"} ${items.length > 1 ? `${i + 1} of ${items.length}` : e.file.name}`);
     const outName = outputName(e.file.name, op);
     const res = await runJob(
       { type: "file", op, keys, armor: op === "encrypt" ? armor : e.kind === "armored", file: e.file, outName, dir },
@@ -696,9 +723,9 @@ async function startNow() {
   render();
   if (cancelRequested) setHint(`Cancelled. ${ok} done${left ? `, ${left} not processed` : ""}.`, "err");
   else if (stoppedEarly) setHint("Wrong passphrase. Fix it and try again; the remaining files weren't touched.", "err");
-  else if (failed) setHint(`Finished: ${ok} OK, ${failed} failed.`, "err");
+  else if (failed) setHint(`${ok} done, ${failed} failed. What went wrong is in the list.`, "err");
   else setHint(dir ? `Done: ${ok} saved to the folder you chose.` : `Done: ${ok} ready to download.`, "ok");
-  const single = !dir && ok === 1 && !failed ? els.list.querySelector<HTMLAnchorElement>("a.btn") : null;
+  const single = !dir && ok === 1 && !failed ? els.list.querySelector<HTMLAnchorElement>("a.download") : null;
   if (single && focusAfterRun) {
     focusAfterRun = false;
     single.focus();
@@ -710,7 +737,7 @@ async function runText(op: "encrypt" | "decrypt", m: Method, keys: Keys) {
   cancelRequested = false;
   textResultReady = false;
   renderControls();
-  setHint(op === "encrypt" ? "Encrypting..." : "Decrypting...");
+  setHint(op === "encrypt" ? "Encrypting" : "Decrypting");
   const res = await runJob({ type: "text", op, keys, text: els.textInput.value });
   setBusy(false);
   renderControls();
@@ -719,9 +746,10 @@ async function runText(op: "encrypt" | "decrypt", m: Method, keys: Keys) {
   } else if (res.type === "text-done") {
     textResult = { text: res.text, blob: res.blob, name: op === "encrypt" ? "message.age" : res.blob ? "decrypted.bin" : "message.txt" };
     els.textResult.value = res.text ?? "";
+    els.textResult.classList.toggle("mono", op === "encrypt");
     els.textResultField.hidden = res.text === undefined;
     els.textCopy.hidden = res.text === undefined;
-    els.textOutLabel.textContent = op === "encrypt" ? "Encrypted message (safe to paste anywhere)" : "Decrypted message";
+    els.textOutLabel.textContent = op === "encrypt" ? "Encrypted message, safe to send" : "Decrypted message";
     textResultReady = true;
     renderControls();
     if (res.blob) setHint("Decrypted, but it's a file, not text. Download it below.", "ok");
@@ -757,6 +785,7 @@ const kg = {
   reveal: $<HTMLButtonElement>("kg-reveal"),
   copy: $<HTMLButtonElement>("kg-copy"),
   download: $<HTMLButtonElement>("kg-download"),
+  warning: $("kg-warning"),
   useEnc: $<HTMLButtonElement>("kg-use-enc"),
   useDec: $<HTMLButtonElement>("kg-use-dec"),
   generate: $<HTMLButtonElement>("kg-generate"),
@@ -768,10 +797,11 @@ function renderKeygen() {
   setRadio(kg.classic, !kgPq);
   setRadio(kg.pq, kgPq);
   kg.typeNote.textContent = kgPq
-    ? "Post-quantum keys (age1pq1...) resist future quantum computers. Needs age v1.3+ or another up-to-date age app to use."
-    : "Classic keys (age1...) work with every age version and app.";
+    ? "Also safe from future quantum computers. Needs age 1.3 or newer."
+    : "Works with every age app.";
   kg.result.hidden = !kgPair;
   kg.generate.textContent = kgPair ? "Generate another" : "Generate";
+  kg.generate.classList.toggle("strong", !kgPair); // then downloading is what matters
 }
 
 async function generateKey() {
@@ -779,6 +809,7 @@ async function generateKey() {
   const recipient = await identityToRecipient(identity);
   if (!kg.dialog.open) return; // closed meanwhile: don't leave a secret key behind
   kgPair = { identity, recipient };
+  kg.warning.hidden = false;
   kg.pub.value = kgPair.recipient;
   kg.sec.value = kgPair.identity;
   kg.sec.type = "password";
@@ -851,11 +882,13 @@ window.addEventListener("drop", (ev) => {
 });
 
 els.clear.onclick = () => {
-  for (const e of entries) if (e.url) URL.revokeObjectURL(e.url);
+  const removed = entries;
   entries = [];
   methodChosen = false;
   delete els.hint.dataset.sticky;
   render();
+  els.fileInput.focus();
+  offerUndo("List cleared", removed, 0);
 };
 els.downloadAll.onclick = () => {
   entries.filter((e) => e.url).forEach((e, i) => setTimeout(() => {
@@ -890,6 +923,18 @@ els.pass1.oninput = () => {
   onEdit();
 };
 els.pass2.oninput = onEdit;
+// Told when the field is left, not with each letter.
+const checkRepeat = () => {
+  const wrong = els.pass2.value !== "" && els.pass2.value !== els.pass1.value;
+  els.pass2Note.textContent = wrong ? "The passphrases are not the same" : "";
+  els.pass2.setAttribute("aria-invalid", String(wrong));
+};
+els.pass1.addEventListener("change", checkRepeat);
+els.pass2.addEventListener("change", checkRepeat);
+for (const input of [els.pass1, els.pass2])
+  input.addEventListener("input", () => {
+    if (els.pass2.value === els.pass1.value) checkRepeat();
+  });
 let lastTextMode = mode();
 els.textInput.oninput = () => {
   textResultReady = false;
@@ -926,13 +971,14 @@ els.passShow.onclick = () => showPassphrase(els.pass1.type === "password");
 els.passGen.onclick = () => {
   const p = generatePassphrase();
   els.pass1.value = els.pass2.value = p;
+  checkRepeat();
   showPassphrase(true);
   generatedPass = true;
   els.passCopy.hidden = false;
   onEdit();
   setHint("Generated. Copy it and keep it somewhere safe: without it the files can't be decrypted.", "ok");
 };
-els.passCopy.onclick = () => copy(els.pass1.value, els.passCopy);
+els.passCopy.onclick = () => copy(els.pass1.value);
 
 els.identitiesShow.onclick = () => {
   const show = els.identities.classList.toggle("masked") === false;
@@ -940,19 +986,12 @@ els.identitiesShow.onclick = () => {
   els.identitiesShow.setAttribute("aria-pressed", String(show));
 };
 
-async function copy(text: string, button: HTMLButtonElement) {
-  // Remember the real label: a second click while it says "Copied" must not make that permanent.
-  const label = (button.dataset.label ??= button.textContent ?? "");
-  const flash = (t: string) => {
-    button.textContent = t;
-    setTimeout(() => (button.textContent = label), 1500);
-  };
+async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
-    flash("Copied");
+    showMessage("Copied");
   } catch {
-    flash("Couldn't copy"); // the hint is hidden behind the key dialog
-    setHint("Couldn't copy; select the text and copy it by hand.", "err");
+    showMessage("Could not copy. Select the text and copy it by hand.");
   }
 }
 
@@ -997,7 +1036,7 @@ els.cancel.onclick = () => {
   cancelJob();
 };
 els.textCopy.onclick = () => {
-  if (textResult.text !== undefined) void copy(textResult.text, els.textCopy);
+  if (textResult.text !== undefined) void copy(textResult.text);
 };
 els.textDownload.onclick = () => {
   const blob = textResult.blob ?? new Blob([textResult.text ?? ""], { type: "text/plain" });
@@ -1005,6 +1044,19 @@ els.textDownload.onclick = () => {
   download(url, textResult.name);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 };
+
+menuButton($("more"), () => [
+  {
+    text: "Light theme",
+    checked: isLight(),
+    action() {
+      setLight(!isLight());
+      saveSettings();
+    },
+  },
+  { text: "How it works", action: () => $("about").scrollIntoView() },
+  { text: "Source code", action: () => void window.open("https://github.com/t0ma5/wsage", "_blank", "noopener") },
+]);
 
 els.keygenOpen.onclick = () => {
   renderKeygen();
@@ -1027,7 +1079,7 @@ for (const b of [kg.classic, kg.pq])
     }
   };
 kg.generate.onclick = () => void generateKey();
-kg.copy.onclick = () => copy(kg.pub.value, kg.copy);
+kg.copy.onclick = () => copy(kg.pub.value);
 kg.reveal.onclick = () => {
   const show = kg.sec.type === "password";
   kg.sec.type = show ? "text" : "password";
@@ -1038,6 +1090,7 @@ kg.download.onclick = () => {
   if (!kgPair) return;
   const url = URL.createObjectURL(new Blob([keyFile(kgPair.identity, kgPair.recipient)], { type: "text/plain" }));
   download(url, "age-key.txt");
+  kg.warning.hidden = true;
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 };
 kg.useEnc.onclick = () => {
@@ -1047,8 +1100,9 @@ kg.useEnc.onclick = () => {
   saveSettings();
   method = "keys";
   methodChosen = true;
-  closeKeygen();
   onEdit();
+  // The box stays open: closing it now would lose a secret key that isn't downloaded yet.
+  showMessage("Added to your public keys");
 };
 kg.useDec.onclick = () => {
   if (!kgPair) return;
